@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#102544" />
+    <meta name="description" content="textSvgParticle：把文字或 SVG 变成可交互的粒子蓝图。" />
+    <title>textSvgParticle · 粒子蓝图</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brand">
+          <svg class="brand-mark" width="57" height="57" viewBox="0 0 62 62" fill="none" aria-hidden="true">
+            <path d="m3.7 5.2 53.8-1.6 1.8 53.9-54.9 1.3zM31 0v11m0 40v10M0 31h11m40 0h10" stroke="currentColor" stroke-width="1.2"/>
+            <path d="m22 22-9 9 9 9m18-18 9 9-9 9m-5-21-8 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M29 14h.3m7.4 2h.3m-9 33h.3m7.4-2h.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <div class="brand-title">
+            <p class="eyebrow">textSvgParticle <span>//</span> 粒子实验室</p>
+            <h1>粒子蓝图</h1>
+          </div>
+        </div>
+        <div class="sheet-meta">
+          <span class="sheet-id">图纸 <strong>TSP–01</strong></span>
+          <span class="status" id="status" role="status">正在加载</span>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <section class="stage" id="stage" aria-label="粒子预览">
+          <canvas id="particles" aria-hidden="true"></canvas>
+          <div class="stage-tag"><span class="section-id">01</span> <span>实时预览 <small>PARTICLE FIELD</small></span></div>
+          <div class="stage-draft" aria-hidden="true">
+            <div class="ruler ruler-x"><span>0</span><span>.25</span><span>.50</span><span>.75</span><span>1</span></div>
+            <div class="ruler ruler-y"></div>
+            <svg class="datum" viewBox="0 0 1000 500" preserveAspectRatio="none" fill="none">
+              <path class="datum-axis" d="M500 20l-.8 464M25 250l950-.6"/>
+              <path class="datum-line" d="m115 121 .8-13 18-.9m732-1 16 1 .8 14M116 374l.3 15 18 .6m731 .8 16-1 .6-16m-387-124 11-.1m-5.5-5v10.5"/>
+            </svg>
+          </div>
+          <div class="ink-note" aria-hidden="true">
+            <span>粒子轨迹</span>
+            <svg width="106" height="48" viewBox="0 0 106 48" fill="none">
+              <path d="M104 4c-9 5-15 2-23 4C53 13 43 23 23 31c-5.4 2.1-11.1 3.1-19.3 4.5m.9-.5 11.6-9.2m-12 9.7 14.3 3.1M51 40l13-1.7m-6.3-3.1-.1 10.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M94 8c-29 1-50 13-65 20M6 38l9 1.5" stroke="currentColor" stroke-opacity=".48" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="proof-stamp" aria-hidden="true"><span>试制图</span><strong>PROOF / A</strong></div>
+          <div class="figure" id="figure">
+            <p class="figure-text" id="figure-text" dir="auto" lang="en">Particle</p>
+            <img class="figure-image" id="figure-image" alt="自定义 SVG 图形" hidden />
+          </div>
+          <p class="stage-hint" id="stage-hint">移动指针拨散星尘 <span>·</span> 点击激起波纹</p>
+          <span class="stage-index" aria-hidden="true">X / Y <b>⊕</b></span>
+        </section>
+        <details class="tuner" id="tuner" open>
+          <summary><span class="section-id" aria-hidden="true">02</span><span>手感调节</span><span class="tuner-badge">实时联动</span></summary>
+          <div class="tuner-body">
+            <div class="tuner-toolbar">
+              <div class="preset-field">
+                <label for="feel-preset" class="sr-only">手感预设</label>
+                <select id="feel-preset">
+                  <option value="default">细腻散开</option>
+                  <option value="soft">轻拂</option>
+                  <option value="dust">星尘慢散</option>
+                  <option value="custom" disabled>自定义</option>
+                </select>
+              </div>
+              <button type="button" class="ink-link" id="feel-reset">恢复默认</button>
+            </div>
+            <div class="feel-fields" id="feel-fields"></div>
+            <p class="help" id="feel-note">其他参数即时生效，聚拢时长于下次重播生效。</p>
+          </div>
+        </details>
+      </div>
+
+      <section class="editor" aria-labelledby="editor-heading">
+        <div class="editor-heading">
+          <span class="section-id" aria-hidden="true">03</span>
+          <div>
+            <h2 id="editor-heading">自定义粒子</h2>
+            <p>换上自己的文字或 SVG 图样。</p>
+          </div>
+        </div>
+        <div class="editor-actions">
+          <fieldset class="modes">
+            <legend class="sr-only">粒子来源</legend>
+            <label><input name="mode" type="radio" value="text" checked /><span>文字</span></label>
+            <label><input name="mode" type="radio" value="svg" /><span>SVG 图形</span></label>
+          </fieldset>
+          <button class="secondary replay" id="replay" type="button" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.3 11.6C4.8 4 11 2.9 16.4 5.3c5.4 2.4 6.2 9.5 2.1 13.2-3.6 3.2-8.5 2.3-11.2.6M3.1 5l.2 6.8 6.2-1.6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            重播聚拢
+          </button>
+        </div>
+        <div class="input-panel" id="text-panel">
+          <label for="text-input">预览文字</label>
+          <input id="text-input" type="text" value="Particle" maxlength="60" autocomplete="off" spellcheck="false" aria-describedby="text-help" />
+          <p class="help" id="text-help">最多 60 个字符。输入后自动更新预览。</p>
+        </div>
+        <div class="input-panel" id="svg-panel" hidden>
+          <label for="svg-input">SVG 源码</label>
+          <textarea id="svg-input" rows="4" spellcheck="false" placeholder="粘贴 <svg …>…</svg>" aria-describedby="svg-help svg-message"></textarea>
+          <p class="help" id="svg-help">支持常见矢量图形及内嵌定义，不加载外部资源。最大 256 KB。</p>
+          <p class="error" id="svg-message" role="status" hidden></p>
+          <div class="svg-actions">
+            <button type="button" class="primary" id="apply-svg">应用 SVG</button>
+            <button type="button" class="secondary" id="upload-svg">上传 SVG</button>
+            <input id="svg-file" type="file" accept=".svg,image/svg+xml" aria-label="选择 SVG 文件" hidden />
+          </div>
+        </div>
+      </section>
+      <footer class="footer"><span>textSvgParticle</span><span>制图 <strong>Canvas 2D × WebGL</strong></span></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
