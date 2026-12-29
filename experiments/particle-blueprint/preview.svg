@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" viewBox="0 0 640 280" fill="none">
+  <defs>
+    <radialGradient id="glow" r=".7">
+      <stop stop-color="#214b76"/>
+      <stop offset="1" stop-color="#091b36"/>
+    </radialGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" stroke="#90c6f0" stroke-opacity=".15"/>
+    </pattern>
+    <pattern id="dust" width="9" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="3" r="1.45" fill="#b8e4ff"/>
+      <circle cx="6" cy="7" r=".85" fill="#72bdf3"/>
+    </pattern>
+    <mask id="figure">
+      <text x="320" y="168" text-anchor="middle" fill="white" font-family="system-ui, sans-serif" font-size="94" font-weight="720">Particle</text>
+    </mask>
+  </defs>
+  <path fill="url(#glow)" d="M0 0h640v280H0z"/>
+  <path fill="url(#grid)" d="M0 0h640v280H0z"/>
+  <path d="M26 139.5h588M319.5 26v228" stroke="#8bc3f3" stroke-opacity=".28" stroke-dasharray="5 6"/>
+  <path d="M46 64V42h22m504 0h22v22m0 152v22h-22m-504 0H46v-22" stroke="#add6f9" stroke-opacity=".52"/>
+  <path fill="url(#dust)" mask="url(#figure)" d="M0 0h640v280H0z"/>
+  <g fill="#9edaff">
+    <circle cx="99" cy="97" r="1.1"/><circle cx="143" cy="171" r="1.8"/><circle cx="169" cy="67" r="1"/>
+    <circle cx="199" cy="189" r="1"/><circle cx="268" cy="76" r="1.2"/><circle cx="284" cy="204" r="1.4"/>
+    <circle cx="345" cy="190" r="1.1"/><circle cx="363" cy="68" r="1"/><circle cx="402" cy="93" r="1.4"/>
+    <circle cx="445" cy="183" r="1.8"/><circle cx="482" cy="123" r="1.1"/><circle cx="519" cy="96" r="1.4"/>
+    <circle cx="533" cy="166" r="1.7"/><circle cx="561" cy="130" r="1"/><circle cx="602" cy="188" r="1.2"/>
+  </g>
+  <g stroke="#ffda8b" stroke-linecap="round">
+    <path d="M150 187c38 26 103 20 154 4s93-43 147-50c21-3 40-3 56 1" stroke-opacity=".52" stroke-dasharray="1 7"/>
+    <path d="M505 141l-5-5m5 5-7 2" stroke-opacity=".8"/>
+    <path d="M217 186v8m-4-4h8m282-88v10m-5-5h10M119 126v6m-3-3h6"/>
+  </g>
+</svg>

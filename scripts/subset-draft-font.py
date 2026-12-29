@@ -16,7 +16,10 @@ def main():
     parser.add_argument("regular", type=Path)
     parser.add_argument("medium", type=Path)
     args = parser.parse_args()
-    sources = [ROOT / "index.html", *sorted((ROOT / "src").glob("*.ts"))]
+    sources = [ROOT / "index.html"]
+    for folder in ("src", "experiments"):
+        for pattern in ("*.html", "*.ts"):
+            sources.extend((ROOT / folder).rglob(pattern))
     copy = "".join(path.read_text(encoding="utf-8") for path in sources)
     characters = set(string.printable + "·–—×")
     characters.update(re.findall(r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]", copy))
