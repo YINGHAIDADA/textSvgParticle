@@ -7,6 +7,11 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       input: ["index.html", ...experiments.map(({ slug }) => `${experimentPath(slug)}index.html`)],
+      output: {
+        codeSplitting: {
+          groups: [{ name: "three-core", test: /\/three\/build\/three\.core\.js$/ }],
+        },
+      },
     },
   },
 });

@@ -18,6 +18,12 @@ export const experiments: readonly Experiment[] = [
     description: "在宣纸上落雨、泼染、拨流。循着湿痕找出双鲤与荷花，集齐三处画眼。",
     tags: ["WebGL", "水墨", "指尖交互"],
   },
+  {
+    slug: "sand-table",
+    title: "潮汐沙盘",
+    description: "用木棍拉出一道沟，铲沙装桶，再把沙堡倒扣出来。敲一槌，松散的沙会沿坡滑落。",
+    tags: ["Three.js", "沙流模拟", "沙雕工具"],
+  },
 ];
 
 export function experimentPath(slug: string): string {
