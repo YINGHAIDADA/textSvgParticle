@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="185" viewBox="0 0 360 185" fill="none">
+  <defs>
+    <linearGradient id="stone" x2=".95" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#938d7c"/><stop offset=".23" stop-color="#5a5449"/><stop offset=".65" stop-color="#332c26"/><stop offset="1" stop-color="#1b1512"/>
+    </linearGradient>
+    <radialGradient id="pool" cx=".35" cy=".25" r=".7">
+      <stop stop-color="#423b34"/><stop offset=".43" stop-color="#201c19"/><stop offset="1" stop-color="#0e0c0b"/>
+    </radialGradient>
+    <linearGradient id="bamboo" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#795234"/><stop offset=".22" stop-color="#c99455"/><stop offset=".47" stop-color="#a96c3e"/><stop offset="1" stop-color="#4e2a1c"/>
+    </linearGradient>
+    <linearGradient id="hair" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#48332a"/><stop offset=".4" stop-color="#211713"/><stop offset=".72" stop-color="#644f40"/><stop offset="1" stop-color="#221713"/>
+    </linearGradient>
+    <filter id="shadow" x="-.25" y="-.45" width="1.5" height="1.9"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <ellipse cx="187" cy="145" rx="150" ry="15" fill="#100805" opacity=".56" filter="url(#shadow)"/>
+  <g transform="rotate(-11 96 103)">
+    <ellipse cx="104" cy="111" rx="63" ry="41" fill="#211812" stroke="#291f19" stroke-width="2"/>
+    <ellipse cx="102" cy="104" rx="64" ry="39" fill="url(#stone)" stroke="#26211d" stroke-width="1.8"/>
+    <ellipse cx="102" cy="104" rx="49" ry="29" fill="#2c251f" stroke="#b1a08a" stroke-opacity=".33" stroke-width="2"/>
+    <ellipse cx="102" cy="105" rx="43" ry="24" fill="url(#pool)" stroke="#151210" stroke-width="2"/>
+    <path d="M66 103c7-13 30-18 50-15m-64 4c5-11 20-18 38-20m33 10c13 4 22 11 25 19m-38 27c15-2 23-5 31-12" stroke="#c1b19b" stroke-linecap="round" opacity=".4"/>
+    <path d="M72 107c3-8 12-11 23-12m7 0 5 .4" stroke="#c1a890" stroke-opacity=".27" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(-15 219 103)">
+    <path d="M120 115c16-8 22-13 42-11l16 2-1 13-16 2c-20 1-28-4-41-6z" fill="url(#hair)" stroke="#34261f"/>
+    <path d="M126 115c16-2 23-9 40-7m-27 9c11-2 17 2 28 1" stroke="#aa8f71" stroke-opacity=".48" stroke-width=".8" stroke-linecap="round"/>
+    <rect x="169" y="106" width="148" height="13" rx="5.5" fill="url(#bamboo)" stroke="#54341f"/>
+    <path d="M178 108.5h131M193 113h109" stroke="#eec690" stroke-opacity=".43" stroke-width=".8" stroke-linecap="round"/>
+    <rect x="168" y="105" width="17" height="15" rx="2.5" fill="#33221b" stroke="#241711"/>
+    <path d="M171 108h12m-12 9h12" stroke="#b78a5a" stroke-opacity=".57"/>
+    <path d="M309 107v11m4-10v9" stroke="#573320"/>
+    <path d="M317 111c12-12 18 2 10 5-4 2-7-.4-10-2" stroke="#38241d" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

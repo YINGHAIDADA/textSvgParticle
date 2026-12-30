@@ -20,7 +20,7 @@ npm run preview     # 预览生产构建
 
 ## 添加实验
 
-1. 在 `experiments/<slug>/` 下创建 `index.html`，把实验自己的脚本、样式和素材放在同一目录。页面可参考 `experiments/particle-blueprint/`，借用 `src/lab-nav.css`，用 `../../` 链接回首页。
+1. 在 `experiments/<slug>/` 下创建 `index.html`，把实验自己的脚本、样式和素材放在同一目录。每个实验围绕自己的主题设计界面，可共用 `src/lab-nav.css` 并用 `--nav-*` 变量调整配色；用 `../../` 链接回首页。
 2. 在 `src/experiments.ts` 登记唯一的 `slug`（建议使用小写字母、数字和短横线）、标题、简介与标签。首页和 Vite 构建共用这份目录。
 3. 如需封面，将 `preview.svg` 放在实验目录内；未提供时，卡片显示默认的网格背景。
 
@@ -39,9 +39,17 @@ npm run preview     # 预览生产构建
 - 文字或 SVG 图片保留在无障碍树中。WebGL 不可用或上下文丢失时显示原图；减少动态效果模式保留静态背景星。
 - SVG 支持常见路径、形状、内部引用和部分内嵌表现属性；不加载外链、脚本、嵌入图片或样式表。粒子使用 Alpha 形状，不保留原始颜色。
 
-### 图纸字形
+## 现有实验：墨水显影
 
-粒子蓝图界面采用 [霞鹜文楷 v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530) 的本地 WOFF2 子集，许可见 `public/fonts/OFL-LXGW.txt`。粒子采样仍使用系统字体。文案若加入新字，可使用 `fonttools[woff]` 和官方 Regular／Medium TTF 文件重新生成字库：
+直达 <http://localhost:5173/experiments/ink-reveal/>。「落雨」轻点起涟漪，慢慢拖出雨珠；「泼染」可以推水，快甩松手溅出水花；「拨流」不加水，趁湿打圈可把水引到别处。纸下藏着双鲤和荷花，手记会记录找到的画眼，三处齐全后宣纸会盖上朱印。轮廓先浮出来，细纹需要更多浸润；水退了，画还在。
+
+案头可播放局部演示或换新纸，也可展开「调水墨」调整水量、流动性和显影速度。用键盘操作时，聚焦宣纸后用方向键移动落点，按空格或回车使用当前手势。
+
+水流和显影量由同一个低分辨率 WebGL 2 状态缓冲维护，在整张纸的分辨率上与矢量墨稿合成。画眼根据对应区域实际累积的显影量记入手记。环境不支持浮点渲染或渲染中断时会显示原画。减少动态效果模式会停用卷流和动效涟漪，保留显影。
+
+## 本地字形
+
+粒子蓝图和墨水显影采用 [霞鹜文楷 v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530) 的本地 WOFF2 子集，许可见 `public/fonts/OFL-LXGW.txt`。粒子采样仍使用系统字体。文案若加入新字，可使用 `fonttools[woff]` 和官方 Regular／Medium TTF 文件重新生成字库：
 
 ```sh
 python scripts/subset-draft-font.py LXGWWenKai-Regular.ttf LXGWWenKai-Medium.ttf

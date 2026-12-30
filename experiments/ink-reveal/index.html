@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#38261c" />
+    <meta name="description" content="落雨、泼染、拨流。在宣纸上借水找出双鲤和荷花。" />
+    <title>墨水显影 · 效果实验室</title>
+    <link rel="stylesheet" href="../../src/lab-nav.css" />
+    <link rel="stylesheet" href="./desk.css" />
+  </head>
+  <body>
+    <div class="desk">
+      <nav class="lab-nav" aria-label="实验室导航">
+        <a class="lab-brand" href="../../"><span class="lab-mark" aria-hidden="true"></span>效果实验室</a>
+        <a class="lab-nav-link" href="../../#experiments"><span aria-hidden="true">←</span> 返回实验目录</a>
+      </nav>
+      <main>
+        <header class="masthead">
+          <div class="title-copy">
+            <p class="folio"><span class="seal" aria-hidden="true">墨</span>案上实验 <span class="folio-rule"></span><span lang="en">NO. 02</span></p>
+            <h1>墨水显影</h1>
+            <p class="lead">一张生宣，三处画眼。借水寻画，趁湿拨流。</p>
+          </div>
+          <p class="paper-stock"><span>生宣一幅</span><span lang="en">XUAN PAPER / INK STUDY</span></p>
+        </header>
+
+        <div class="workbench">
+          <figure class="drawing">
+            <fieldset class="methods" id="methods" disabled>
+              <legend class="sr-only">选择用水手势</legend>
+              <div class="method-buttons">
+                <label class="rain"><input type="radio" name="method" value="rain" /><span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2c1.4 3.4 4.1 5.5 4.1 8.3a4.1 4.1 0 0 1-8.2 0c0-2.8 2.7-4.9 4.1-8.3ZM7 15c-3.1.5-4.9 1.4-4.9 2.5 0 1.8 4.5 3.3 9.9 3.3s9.9-1.5 9.9-3.3c0-1.1-1.8-2-4.9-2.5"/></svg>落雨</span></label>
+                <label class="wash"><input type="radio" name="method" value="wash" checked /><span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 19c4-5 7-5 11-11 0 4-2 7-4 9 2-1 6-1 7 0-3 3-10 4-14 2ZM18.5 8.5l2-3m-2 7 3-1M13 5l1-2"/></svg>泼染</span></label>
+                <label class="swirl"><input type="radio" name="method" value="swirl" /><span>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6c-3-4-10-4-14 0-4 4-3 11 2 14 4 2 10 0 11-4 1-3-1-6-4-6-3-1-5 1-5 3 0 2 2 3 4 2"/></svg>拨流</span></label>
+              </div>
+              <p id="method-hint" aria-live="polite">按住推水，快甩松手，水花会飞出去。</p>
+            </fieldset>
+            <div class="paper" id="paper" data-render="loading" data-method="wash" role="group" aria-label="宣纸画面" aria-describedby="gesture-help method-hint">
+              <canvas id="wash" aria-hidden="true"></canvas>
+              <img class="still-art" id="art" src="./koi.svg" alt="一玄一朱两条锦鲤逆向游动，右下是浅滩上的荷花" />
+              <noscript><img class="still-art no-script" src="./koi.svg" alt="一玄一朱两条锦鲤逆向游动，右下是浅滩上的荷花" /></noscript>
+              <p class="paper-title" aria-hidden="true">双鲤听雨 <span>溪</span></p>
+              <p class="paper-hint" id="paper-hint" aria-hidden="true"><span>沿淡墨甩一笔</span><small>试试从鱼尾往右拖，再突然松手</small></p>
+              <p class="complete-seal" id="complete-seal" aria-hidden="true" hidden>寻水<br />成卷</p>
+              <span class="water-cursor" id="water-cursor" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="drawing-caption">
+              <span class="sheet-label"><span aria-hidden="true">◆</span> 纸本 <span class="caption-divider">/</span> 双鲤听雨</span>
+              <span id="status" role="status">正在铺纸</span>
+            </figcaption>
+            <p class="sr-only" id="gesture-help">方向键可移动落点，空格或回车使用当前手势。换一张纸会清空墨迹和寻画记录。</p>
+            <noscript><p class="desk-note">启用 JavaScript 后可以在纸上落水；这里先展示原画。</p></noscript>
+          </figure>
+
+          <aside class="station" aria-labelledby="station-title">
+            <div class="notepad">
+              <p class="notepad-kicker" lang="en"><span></span> FIELD NOTES</p>
+              <h2 id="station-title">寻画手记</h2>
+              <div class="journal" id="journal" hidden>
+                <p id="finding-note" role="status">纸下藏着三处画眼。</p>
+                <ul id="findings" aria-label="画眼线索"></ul>
+              </div>
+              <fieldset id="tools" disabled>
+                <legend class="sr-only">水墨调节</legend>
+                <div class="actions">
+                  <button type="button" class="demo" id="demo">
+                    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m5 3 8 5-8 5z" fill="currentColor"/></svg>
+                    <span id="demo-label">播放演示</span>
+                  </button>
+                  <button type="button" class="fresh" id="fresh">换一张纸</button>
+                </div>
+                <details class="tuning-notes">
+                  <summary>调水墨</summary>
+                  <div class="tuning">
+                    <label for="water">水量</label><output id="water-value" for="water">55</output>
+                    <input id="water" type="range" min="0" max="100" value="55" />
+                    <label for="flow">流动性</label><output id="flow-value" for="flow">62</output>
+                    <input id="flow" type="range" min="0" max="100" value="62" />
+                    <label for="ink">显影速度</label><output id="ink-value" for="ink">60</output>
+                    <input id="ink" type="range" min="0" max="100" value="60" />
+                  </div>
+                </details>
+              </fieldset>
+            </div>
+            <div class="desk-tools" aria-hidden="true">
+              <img src="./inkstone.svg" alt="" width="360" height="185" />
+              <span>砚 · 笔</span>
+            </div>
+          </aside>
+        </div>
+      </main>
+      <footer class="desk-footer"><span>效果实验室 <span class="caption-divider">/</span> 墨水显影</span><span lang="en">INK REVEAL STUDY</span></footer>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

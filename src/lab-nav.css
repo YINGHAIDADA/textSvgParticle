@@ -5,7 +5,7 @@
   gap: 12px;
   min-height: 48px;
   margin-bottom: 12px;
-  border-bottom: 1px solid #90c6f02e;
+  border-bottom: 1px solid var(--nav-rule, #90c6f02e);
   font: 500 14px/1.35 system-ui, sans-serif;
 }
 
@@ -17,10 +17,10 @@
   text-decoration: none;
 }
 
-.lab-brand { color: #edf6ff; letter-spacing: .06em; }
-.lab-nav-link { color: #adcae6; }
-.lab-nav a:hover { color: #ffda8b; }
-.lab-nav a:focus-visible { outline: 2px solid #ffda8b; outline-offset: 3px; }
+.lab-brand { color: var(--nav-ink, #edf6ff); letter-spacing: .06em; }
+.lab-nav-link { color: var(--nav-muted, #adcae6); }
+.lab-nav a:hover { color: var(--nav-focus, #ffda8b); }
+.lab-nav a:focus-visible { outline: 2px solid var(--nav-focus, #ffda8b); outline-offset: 3px; }
 
 .lab-mark {
   display: inline-grid;
@@ -29,7 +29,7 @@
   width: 23px;
   height: 23px;
   border: 1px solid currentColor;
-  color: #9edaff;
+  color: var(--nav-mark, #9edaff);
 }
 
 .lab-mark::before {
