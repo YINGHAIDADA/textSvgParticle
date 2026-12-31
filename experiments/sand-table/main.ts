@@ -1,6 +1,8 @@
 import type { Tool } from "./models";
+import { setupNavigation } from "./navigation";
 import { HALF_DEPTH, HALF_WIDTH, MOLDS, SandBed } from "./sand";
 import type { Mold, Point } from "./sand";
+import { Tide } from "./tide";
 import { SandView } from "./view";
 import type { Aim, Parked, Turn } from "./view";
 
@@ -27,23 +29,31 @@ const putDown = get<HTMLButtonElement>("put-down");
 const putDownLabel = get("put-down-label");
 const damp = get<HTMLInputElement>("damp");
 const dampLabel = get<HTMLOutputElement>("damp-label");
+const seaTools = get<HTMLFieldSetElement>("sea-tools");
+const surge = get<HTMLButtonElement>("surge");
+const rotate = get<HTMLButtonElement>("rotate");
+const tideSwitch = get<HTMLInputElement>("swell");
+const shoreNote = get("shore-note");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 const defaults = {
-  stick: { name: "木棍", radius: 0.245, rest: 0.49, step: 0.13, hint: "贴着沙面拖动，沟两侧会推起沙脊。" },
+  stick: { name: "木棍", radius: 0.245, rest: 0.49, step: 0.13, hint: "拖动开沟，轻点海面从落点掀浪。" },
   shovel: { name: "小铲", radius: 0.66, rest: 0.46, step: 0, hint: "点一下铲起沙子，再点桶口装沙，或点沙面倒回去。" },
   mold: { name: "桶模", radius: 0.70, rest: 0.88, step: 0, hint: "在沙面的空地轻点一次，翻桶、压下，再提起。" },
   smash: { name: "木槌", radius: 0.79, rest: 0.52, step: 0.36, hint: "往沙堡上敲一下，或拖着扫过，把成型的沙打散。" },
 } satisfies Record<Tool, { name: string; radius: number; rest: number; step: number; hint: string }>;
 
 const homes = {
-  stick: { x: -3.2, z: -2.95 },
+  stick: { x: -3.2, z: -0.58 },
   shovel: { x: -4.8, z: 2.58 },
-  mold: { x: 4.46, z: -2.55 },
+  mold: { x: 4.46, z: 0.46 },
   smash: { x: 4.34, z: 2.52 },
 } satisfies Record<Tool, Point>;
 
 const bed = new SandBed();
+const tide = new Tide();
+tideSwitch.checked = !reduced.matches;
+tide.step(bed, 0.4, true);
 const fixedStep = 1 / 60;
 const initialPoint = { x: 0, z: 0 };
 const idleDirection = { x: 1, z: 0 };
@@ -67,6 +77,20 @@ let frame = 0;
 let clock = 0;
 let accumulator = 0;
 let settling = 0;
+let waterTime = 0;
+let dryCheck = 0;
+let seaDirty = true;
+let inputDirty = true;
+let flying = false;
+
+function raiseWave(point?: Point) {
+  if (!live) return;
+  tide.raise(point?.x, point?.z, !point);
+  welcome.hidden = true;
+  seaDirty = true;
+  describe(point ? "浪从落点向岸边涌去" : "大浪上滩，退潮后可铲起湿沙");
+  wake();
+}
 
 function describe(text: string) {
   if (status.textContent !== text) status.textContent = text;
@@ -76,7 +100,7 @@ function updateTools() {
   const percent = Math.min(100, Math.floor(100 * bed.charge / MOLDS[mold].capacity + 0.0001));
   charge.value = percent;
   chargeCount.value = `${percent}%`;
-  shovelCount.value = bed.shovelLoad > 0 ? "铲上有沙" : "铲上无沙";
+  shovelCount.value = bed.shovelLoad > 0 ? (bed.shovelWetness > 0.35 ? "铲上有湿沙" : "铲上有沙") : "铲上无沙";
   tools.disabled = bucket.disabled = !live || Boolean(cast);
   readyCast.disabled = !live || Boolean(cast) || bed.charge < 1;
   putDown.disabled = !live || Boolean(cast) || !tool;
@@ -90,6 +114,7 @@ function updateTools() {
 }
 
 function wake() {
+  inputDirty = true;
   if (live && !frame) {
     clock = 0;
     accumulator = 0;
@@ -154,7 +179,7 @@ function use(point: Point, direction: Point, first: boolean) {
       } else if (bed.scoop(point, radius) > 0) {
         grains = 16;
         force = 1.13;
-        describe("沙在铲上，还没有装进桶");
+        describe(bed.shovelWetness > 0.35 ? "铲起了湿沙，点沙面倒出或装桶成型" : "沙在铲上，还没有装进桶");
         updateTools();
         change();
       } else {
@@ -185,6 +210,15 @@ function paint(now: number) {
   if (!view || !live) return;
   const dt = clock ? Math.min(0.06, Math.max(0, (now - clock) / 1000)) : fixedStep;
   clock = now;
+  const animateWater = tideSwitch.checked || tide.active;
+  waterTime += dt;
+  const stepWater = animateWater && waterTime >= 1 / 30 - 0.001;
+  if (!animateWater) waterTime = 0;
+  if (!stepWater && !inputDirty && !dirty && !seaDirty && !settling && !flying && !cast) {
+    if (animateWater) frame = requestAnimationFrame(paint);
+    return;
+  }
+  inputDirty = false;
   accumulator += dt;
   while (settling > 0 && accumulator >= fixedStep) {
     const flux = bed.relax();
@@ -211,9 +245,30 @@ function paint(now: number) {
       updateTools();
     }
   }
+  if (stepWater) {
+    tide.step(bed, waterTime, !tideSwitch.checked);
+    dryCheck += waterTime;
+    waterTime = 0;
+    seaDirty = true;
+    // Recheck previously sticky slopes as the exposed sand dries.
+    if (dryCheck > 0.50) {
+      dryCheck = 0;
+      settling = Math.max(settling, 1);
+    }
+  } else if (dirty) {
+    tide.step(bed, animateWater ? 0 : dt, true);
+  }
   const action = !placing && target ? targetAction(target) : "ignore";
   const spot = target && action !== "ignore" ? parked[target] : undefined;
-  stage.dataset.cursor = spot ? "target" : tool ? "held" : "free";
+  const cursor = spot ? "target" : tool ? "held" : "free";
+  if (stage.dataset.cursor !== cursor) stage.dataset.cursor = cursor;
+  if (hover) {
+    const wet = bed.sample(hover, bed.wetness);
+    const depth = bed.sample(hover, tide.depth);
+    const note = depth > 0.012 ? "浅海 · 木棍点水掀浪" :
+      wet > 0.58 ? "湿沙 · 易结块" : wet > 0.10 ? "潮痕 · 正在变干" : "未浸水的沙面";
+    if (shoreNote.textContent !== note) shoreNote.textContent = note;
+  } else if (shoreNote.textContent !== "海浪会润湿低处的沙") shoreNote.textContent = "海浪会润湿低处的沙";
   let aim: Aim | undefined;
   if (spot && target) {
     aim = { point: hover ?? spot, target: spot, tool: action === "pour" ? tool : undefined,
@@ -223,9 +278,10 @@ function paint(now: number) {
       : tool === "mold" ? MOLDS[mold].radius : tool ? defaults[tool].radius : 0.20,
       ready: placing && tool ? isClear(hover, tool) : tool !== "mold" || bed.canCast(hover, mold) };
   }
-  const airborne = view.draw(bed, dt, dirty, aim, cast?.data, mold, parked);
+  flying = view.draw(bed, dt, dirty, aim, cast?.data, mold, parked, seaDirty);
   dirty = false;
-  if (settling || cast || airborne) frame = requestAnimationFrame(paint);
+  seaDirty = false;
+  if (settling || cast || flying || tideSwitch.checked || tide.active) frame = requestAnimationFrame(paint);
 }
 
 function endStroke() {
@@ -257,6 +313,7 @@ function parkNearHome(name: Tool): Point {
 }
 
 function chooseTool(value: Tool) {
+  if (rotate.getAttribute("aria-pressed") === "true") rotate.click();
   if (!live || cast || tool === value) return;
   endStroke();
   delete parked[value];
@@ -358,7 +415,7 @@ function walkStroke(point: Point | undefined) {
   stroke.last = { x, z };
 }
 
-canvas.addEventListener("pointerdown", event => {
+function startPointer(event: PointerEvent, tap: boolean) {
   if (!live || !view || cast || !event.isPrimary) return;
   if (event.button !== 0 && event.button !== 2) return;
   const point = view.pick(event.clientX, event.clientY, bed);
@@ -378,14 +435,21 @@ canvas.addEventListener("pointerdown", event => {
     wake();
     return;
   }
+  if (!tool || tool === "stick") {
+    const water = view.pick(event.clientX, event.clientY, bed, true);
+    if (water) {
+      raiseWave(water);
+      return;
+    }
+  }
   if (!point || !tool) { wake(); return; }
-  if (tool === "stick" || tool === "smash") {
+  if (!tap && (tool === "stick" || tool === "smash")) {
     stroke = { id: event.pointerId, last: point };
     canvas.setPointerCapture(event.pointerId);
   }
   use(point, idleDirection, true);
   wake();
-});
+}
 
 canvas.addEventListener("contextmenu", event => { if (live) event.preventDefault(); });
 
@@ -411,6 +475,7 @@ canvas.addEventListener("pointerup", event => {
 function clearAim() {
   hover = undefined;
   target = undefined;
+  shoreNote.textContent = "海浪会润湿低处的沙";
   wake();
 }
 
@@ -455,6 +520,9 @@ canvas.addEventListener("keydown", event => {
     target = keyboardTarget(keyboardPoint);
     if (placing) dropTool(keyboardPoint);
     else if (!target || !clickTarget(target)) use(keyboardPoint, idleDirection, true);
+  } else if (event.code === "KeyW") {
+    event.preventDefault();
+    if (!event.repeat) raiseWave(keyboardPoint);
   } else if (event.code === "KeyQ" || event.key === "ContextMenu") {
     event.preventDefault();
     if (tool) dropTool(keyboardPoint);
@@ -489,9 +557,20 @@ readyCast.addEventListener("click", () => {
 });
 putDown.addEventListener("click", () => {
   if (!tool || cast) return;
+  if (rotate.getAttribute("aria-pressed") === "true") rotate.click();
   endStroke();
   placing = !placing;
   updateTools();
+  wake();
+});
+
+surge.addEventListener("click", () => raiseWave());
+tideSwitch.addEventListener("change", () => {
+  describe(tideSwitch.checked ? "自然海浪已开启" : "自然海浪暂停，仍可手动掀浪");
+  wake();
+});
+reduced.addEventListener("change", () => {
+  tideSwitch.checked = !reduced.matches;
   wake();
 });
 
@@ -509,6 +588,11 @@ get("reset").addEventListener("click", () => {
   endStroke();
   cast = undefined;
   bed.reset();
+  tide.reset();
+  tide.step(bed, 0.4, true);
+  seaDirty = true;
+  waterTime = dryCheck = 0;
+  if (rotate.getAttribute("aria-pressed") === "true") rotate.click();
   view?.clear();
   placing = false;
   clearAim();
@@ -520,7 +604,7 @@ get("reset").addEventListener("click", () => {
   recheckTools();
   welcome.hidden = false;
   change();
-  describe("沙已铺平，桶也清空了");
+  describe("海滩已重铺，桶也清空了");
 });
 
 function setLive(active: boolean, message = "") {
@@ -531,13 +615,14 @@ function setLive(active: boolean, message = "") {
   if (active) canvas.tabIndex = 0;
   else canvas.removeAttribute("tabindex");
   settings.disabled = !active;
+  seaTools.disabled = !active;
   updateTools();
 }
 
 try {
-  view = new SandView(canvas);
+  view = new SandView(canvas, tide);
   setLive(true);
-  describe("可以从一笔划痕，或者敲掉样板沙塔开始");
+  describe("用木棍轻点海面，或按 W 掀浪");
   change();
 } catch (error) {
   console.warn("Sand table unavailable:", error);
@@ -546,6 +631,20 @@ try {
 }
 
 if (view) {
+  setupNavigation(canvas, view, {
+    rotate, reset: get<HTMLButtonElement>("home-view"),
+    closer: get<HTMLButtonElement>("closer"), farther: get<HTMLButtonElement>("farther"),
+  }, {
+    suspend: () => {
+      // A pinch keeps the first touch captured until both fingers are released.
+      stroke = undefined;
+      placing = false;
+      updateTools();
+      clearAim();
+    },
+    refresh: clearAim,
+    start: startPointer,
+  });
   const resizeObserver = new ResizeObserver(() => {
     if (!live) return;
     view?.resize();

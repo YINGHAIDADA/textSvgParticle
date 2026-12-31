@@ -46,10 +46,15 @@ function shape(mold: Mold, x: number, z: number): number {
 
 export class SandBed {
   readonly heights = new Float32Array(COUNT);
+  // Fraction of the remaining pore space filled by seawater, independent of the dry-bed slider.
+  readonly wetness = new Float32Array(COUNT);
   private readonly bonded = new Float32Array(COUNT);
   private readonly delta = new Float32Array(COUNT);
+  private readonly wetDelta = new Float32Array(COUNT);
   private readonly mobile = new Float32Array(COUNT);
   private load = 0;
+  private loadWet = 0;
+  private chargeWet = 0;
   charge = 0;
   moisture = 0.76;
 
@@ -60,18 +65,21 @@ export class SandBed {
   reset(starter = false): void {
     this.load = 0;
     this.charge = 0;
+    this.loadWet = this.chargeWet = 0;
     this.bonded.fill(0);
+    this.wetness.fill(0);
     let total = 0;
     for (let j = 0; j < ROWS; j++) {
       const z = j * CELL - HALF_DEPTH;
       for (let i = 0; i < COLUMNS; i++) {
         const x = i * CELL - HALF_WIDTH;
-        const dune = Math.exp(-((x + 3.5) ** 2 * 0.26 + (z + 1.7) ** 2 * 0.49));
-        const bar = Math.exp(-((x - 3.4) ** 2 * 0.16 + (z + 1.8) ** 2 * 0.48));
+        const dune = Math.exp(-((x + 3.5) ** 2 * 0.26 + (z - 0.45) ** 2 * 0.49));
+        const bar = Math.exp(-((x - 3.4) ** 2 * 0.16 + (z - 0.28) ** 2 * 0.48));
+        const beach = clamp((-z + 0.18 * Math.sin(x * 1.4) + 0.26 * Math.cos(x * 0.9)) / HALF_DEPTH, 0, 1);
         const ripples = 0.028 * Math.sin(z * 4.2 + x * 1.15 + 0.65 * Math.cos(x * 1.7)) *
           (0.54 + 0.46 * Math.sin(z * 0.49 + 3));
         const grain = 0.007 * Math.sin(i * 68.3 + j * 18.2) + 0.004 * Math.cos(i * 13.2 - j * 7.3);
-        const h = NOMINAL_DEPTH + grain + (starter ? 0.24 * dune + 0.13 * bar + ripples : 0);
+        const h = NOMINAL_DEPTH - beach * 0.38 + grain + (starter ? 0.17 * dune + 0.10 * bar + ripples : 0);
         this.heights[j * COLUMNS + i] = h;
         total += h;
       }
@@ -85,21 +93,27 @@ export class SandBed {
     }
   }
 
-  sample({ x, z }: Point): number {
+  sample({ x, z }: Point, field = this.heights): number {
     const u = clamp((x + HALF_WIDTH) / CELL, 0, COLUMNS - 1);
     const v = clamp((z + HALF_DEPTH) / CELL, 0, ROWS - 1);
     const i = Math.floor(u), j = Math.floor(v);
     const k = Math.min(i + 1, COLUMNS - 1), l = Math.min(j + 1, ROWS - 1);
-    return lerp(lerp(this.heights[j * COLUMNS + i], this.heights[j * COLUMNS + k], u - i),
-      lerp(this.heights[l * COLUMNS + i], this.heights[l * COLUMNS + k], u - i), v - j);
+    return lerp(lerp(field[j * COLUMNS + i], field[j * COLUMNS + k], u - i),
+      lerp(field[l * COLUMNS + i], field[l * COLUMNS + k], u - i), v - j);
+  }
+
+  private damp(wet: number): number {
+    return lerp(this.moisture, 1, wet);
   }
 
   groove(point: Point, radius: number, direction: Point): number {
     let removed = 0;
+    let water = 0;
     this.visit(point, radius, (i, _x, _z, r) => {
       this.bonded[i] *= 0.22 + 0.78 * r * r;
       const moved = Math.min(this.heights[i], 0.135 * (1 - r ** 1.5));
       removed += moved;
+      water += moved * this.wetness[i];
       this.heights[i] -= moved;
       this.bonded[i] = Math.min(this.bonded[i], this.heights[i]);
     });
@@ -107,17 +121,24 @@ export class SandBed {
       const shoulder = Math.abs(direction.x * z - direction.z * x) / radius;
       return Math.max(0, 1 - Math.abs(r - 0.72) * 3.8) * (0.15 + Math.min(1, shoulder) ** 2);
     };
-    this.deposit(point, radius * 2.05, removed, berm);
+    this.deposit(point, radius * 2.05, removed, berm, removed ? water / removed : 0);
     return removed;
   }
 
   get shovelLoad(): number { return this.load; }
+  get shovelWetness(): number { return this.loadWet; }
+  get bucketWetness(): number { return this.chargeWet; }
 
   scoop(point: Point, radius: number): number {
     if (this.load > 0) return 0;
     const available = (i: number, r: number) => Math.min(this.heights[i], 0.30 * (1 - r * r));
     let sum = 0;
-    this.visit(point, radius, (i, _x, _z, r) => { sum += available(i, r); });
+    let water = 0;
+    this.visit(point, radius, (i, _x, _z, r) => {
+      const amount = available(i, r);
+      sum += amount;
+      water += amount * this.wetness[i];
+    });
     if (sum <= 0) return 0;
     const fraction = Math.min(1, SHOVEL_CAPACITY / sum);
     this.visit(point, radius, (i, _x, _z, r) => {
@@ -125,20 +146,30 @@ export class SandBed {
       this.bonded[i] = Math.min(this.bonded[i], this.heights[i]) * (0.43 + 0.57 * r);
     });
     this.load = Math.min(sum, SHOVEL_CAPACITY);
+    this.loadWet = water / sum;
     return this.load;
   }
 
   unloadShovel(point: Point): number {
     const amount = this.load;
-    if (!this.deposit(point, 0.59, amount, (_x, _z, r) => Math.max(0, 1 - r) ** 1.65)) return 0;
+    const wet = this.loadWet;
+    // A wet shovelful falls in a few cohesive lobes rather than a loose cone.
+    const pile = (x: number, z: number, r: number) =>
+      Math.max(0, 1 - r) ** (1.65 - wet * 0.72) *
+      (1 + wet * 0.42 * Math.sin(17 * x + 4 * z) * Math.cos(19 * z));
+    if (!this.deposit(point, 0.59 - 0.12 * wet, amount, pile, wet)) return 0;
     this.load = 0;
+    this.loadWet = 0;
     return amount;
   }
 
   fillBucket(mold: Mold): number {
     const amount = Math.min(this.load, this.freeSpace(mold));
+    if (amount <= 0) return 0;
+    this.chargeWet = (this.charge * this.chargeWet + amount * this.loadWet) / (this.charge + amount);
     this.charge += amount;
     this.load -= amount;
+    if (this.load === 0) this.loadWet = 0;
     return amount;
   }
 
@@ -157,15 +188,15 @@ export class SandBed {
   cast(point: Point, mold: Mold): boolean {
     if (!this.canCast(point, mold)) return false;
     const { radius } = MOLDS[mold];
-    this.deposit(point, radius, this.charge, (x, z) => shape(mold, x / radius, z / radius),
-      // Some outer grains slough off immediately; compacted damp sand holds the silhouette.
-      0.06 + this.moisture * 0.94);
+    this.deposit(point, radius, this.charge, (x, z) => shape(mold, x / radius, z / radius), this.chargeWet, true);
     this.charge = 0;
+    this.chargeWet = 0;
     return true;
   }
 
   smash(point: Point, radius: number): number {
     let removed = 0;
+    let water = 0;
     this.visit(point, radius * 1.65, (i, _x, _z, r) => {
       this.bonded[i] *= Math.max(0, (r - 0.48) * 1.92);
       if (r >= 0.64) return;
@@ -173,10 +204,12 @@ export class SandBed {
       const amount = this.heights[i] * 0.62 * strength;
       this.heights[i] -= amount;
       removed += amount;
+      water += amount * this.wetness[i];
       this.bonded[i] = Math.min(this.bonded[i], this.heights[i]);
     });
     this.deposit(point, radius * 1.94, removed, (x, z, r) =>
-      Math.max(0, 1 - Math.abs(r - 0.65) * 3.6) * (0.8 + 0.2 * Math.cos(Math.atan2(z, x) * 5)));
+      Math.max(0, 1 - Math.abs(r - 0.65) * 3.6) * (0.8 + 0.2 * Math.cos(Math.atan2(z, x) * 5)),
+      removed ? water / removed : 0);
     return removed;
   }
 
@@ -186,16 +219,22 @@ export class SandBed {
     // the exchange coefficients below one to avoid a checkerboard instability.
     const drag = 0.115 - this.moisture * 0.041;
     this.delta.fill(0);
+    this.wetDelta.fill(0);
     for (let i = 0; i < COUNT; i++) this.mobile[i] = Math.max(0, this.heights[i] - this.bonded[i]);
     let activity = 0;
     const flux = (a: number, b: number, limit: number) => {
       const diff = this.heights[a] - this.heights[b];
       if (Math.abs(diff) <= limit + 0.0009) return;
       const high = diff > 0 ? a : b, low = diff > 0 ? b : a;
-      const moved = Math.min(this.mobile[high], (Math.abs(diff) - limit) * drag);
+      const wet = this.wetness[high];
+      const excess = Math.abs(diff) - limit * (1 + 1.18 * wet * wet);
+      if (excess < 0.0009) return;
+      const moved = Math.min(this.mobile[high], excess * drag * (1 - 0.69 * wet));
       this.mobile[high] -= moved;
       this.delta[high] -= moved;
       this.delta[low] += moved;
+      this.wetDelta[high] -= moved * wet;
+      this.wetDelta[low] += moved * wet;
       activity += moved;
     };
     for (let j = 0; j < ROWS; j++) {
@@ -208,7 +247,13 @@ export class SandBed {
         if (i > 0) flux(k, k + COLUMNS - 1, slope * Math.SQRT2);
       }
     }
-    for (let i = 0; i < COUNT; i++) this.heights[i] += this.delta[i];
+    for (let i = 0; i < COUNT; i++) {
+      if (!this.delta[i] && !this.wetDelta[i]) continue;
+      const height = this.heights[i];
+      const next = Math.max(0, height + this.delta[i]);
+      this.wetness[i] = next > 1e-6 ? clamp((height * this.wetness[i] + this.wetDelta[i]) / next, 0, 1) : 0;
+      this.heights[i] = next;
+    }
     return activity;
   }
 
@@ -229,17 +274,21 @@ export class SandBed {
   }
 
   private deposit(point: Point, radius: number, volume: number, weight: (x: number, z: number, r: number) => number,
-    bond = 0): boolean {
+    wet: number, compact = false): boolean {
     if (volume <= 0) return false;
     let sum = 0;
     this.visit(point, radius, (_i, x, z, r) => { sum += weight(x, z, r); }, true);
     if (sum === 0) return false;
     this.visit(point, radius, (i, x, z, r) => {
       const added = volume * weight(x, z, r) / sum;
-      if (bond > 0 && added > 0.001) {
-        this.bonded[i] = Math.max(this.bonded[i], this.heights[i] + added * bond);
+      if (added <= 0) return;
+      const height = this.heights[i];
+      if (compact && added > 0.001) {
+        const bond = 0.06 + this.damp(Math.max(wet, this.wetness[i] * 0.42)) * 0.94;
+        this.bonded[i] = Math.max(this.bonded[i], height + added * bond);
       }
-      this.heights[i] += added;
+      this.wetness[i] = (height * this.wetness[i] + added * wet) / (height + added);
+      this.heights[i] = height + added;
     }, true);
     return true;
   }

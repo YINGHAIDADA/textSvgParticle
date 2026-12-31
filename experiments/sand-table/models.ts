@@ -117,7 +117,7 @@ export function makeTool(tool: Exclude<Tool, "mold">): Group {
 }
 
 export function makeShovelLoad(): Mesh {
-  const load = new Mesh(new SphereGeometry(1, 16, 8), pale);
+  const load = new Mesh(new SphereGeometry(1, 16, 8), pale.clone());
   load.position.set(0, 0.145, 0.12);
   load.castShadow = true;
   load.receiveShadow = true;
@@ -150,7 +150,7 @@ export function makeBucket(mold: Mold): { group: Group; fill: Mesh } {
   grip.position.y = BUCKET_HEIGHT * 0.68;
   grip.rotation.set(0, 0.07, Math.PI);
   group.add(grip);
-  const fill = cylinder(1, 1, 0.044, pale, 0.18, segments);
+  const fill = cylinder(1, 1, 0.044, pale.clone(), 0.18, segments);
   if (!round) fill.rotation.y = Math.PI / 4;
   group.add(fill);
   return { group, fill };

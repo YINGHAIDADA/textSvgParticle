@@ -21,8 +21,8 @@ export const experiments: readonly Experiment[] = [
   {
     slug: "sand-table",
     title: "潮汐沙盘",
-    description: "用木棍拉出一道沟，铲沙装桶，再把沙堡倒扣出来。敲一槌，松散的沙会沿坡滑落。",
-    tags: ["Three.js", "沙流模拟", "沙雕工具"],
+    description: "转动沙滩，挖沟引水。点海面掀起一阵浪，趁沙还湿，铲沙装桶搭一座堡。",
+    tags: ["Three.js", "海浪", "湿沙模拟"],
   },
 ];
 

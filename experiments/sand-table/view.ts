@@ -7,6 +7,8 @@ import { BUCKET_HEIGHT, makeBucket, makeShovelLoad, makeTool, makeTray } from ".
 import type { Tool } from "./models";
 import { COLUMNS, HALF_DEPTH, HALF_WIDTH, MOLDS, ROWS, SHOVEL_CAPACITY } from "./sand";
 import type { Mold, Point, SandBed } from "./sand";
+import { makeSea, ShoreEdges } from "./sea";
+import type { Tide } from "./tide";
 
 const EMPTY = new Float32Array(0);
 const MAX_GRAINS = 360;
@@ -25,10 +27,14 @@ interface Grain {
 function sandMaterial() {
   const material = new MeshStandardMaterial({ color: "#e5bd7f", roughness: 0.97 });
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSandPosition;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSandPosition = position;");
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
+      attribute float wetness;
+      varying vec3 vSandPosition;
+      varying float vWet;
+    `).replace("#include <begin_vertex>", "#include <begin_vertex>\nvSandPosition = position;\n vWet = wetness;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vSandPosition;
+      varying float vWet;
       float sandHash(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * 0.1031);
         p3 += dot(p3, p3.yzx + 33.33);
@@ -51,7 +57,10 @@ function sandMaterial() {
       float speck = 0.82 + cloud + fiber + (grit - 0.5) * 0.25 * fine + (fleck - 0.5) * 0.097;
       float damp = smoothstep(0.02, 0.43, vSandPosition.y);
       diffuseColor.rgb *= speck * mix(vec3(0.67, 0.56, 0.44), vec3(1.05, 0.99, 0.92), damp);
-    `);
+      float wet = smoothstep(.04,.91,vWet * (.86 + .33 * fleck));
+      float grainClump = sandNoise(plane * 16.) * .24 + .83;
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.58,.47,.39) * grainClump, wet);
+    `).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(.97, .47, wet);");
   };
   return material;
 }
@@ -60,6 +69,11 @@ export class SandView {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 75);
+  private yaw = 0;
+  private pitch = 0;
+  private readonly sea;
+  private readonly edges = new ShoreEdges();
+  private readonly saturation = new BufferAttribute(new Float32Array(COLUMNS * ROWS), 1).setUsage(DynamicDrawUsage);
   private readonly ray = new Raycaster();
   private readonly ndc = new Vector2();
   private readonly surface = new PlaneGeometry(HALF_WIDTH * 2, HALF_DEPTH * 2, COLUMNS - 1, ROWS - 1);
@@ -78,7 +92,7 @@ export class SandView {
   private elapsed = 0;
   private previous: Float32Array = EMPTY;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly tide: Tide) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -99,6 +113,9 @@ export class SandView {
     this.scene.add(ground, makeTray());
 
     this.surface.rotateX(-Math.PI / 2);
+    this.surface.setAttribute("wetness", this.saturation);
+    this.sea = makeSea(tide);
+    this.scene.add(this.sea, this.edges.mesh);
     for (const name of ["position", "normal"]) {
       const attribute = this.surface.getAttribute(name);
       if (attribute instanceof BufferAttribute) attribute.setUsage(DynamicDrawUsage);
@@ -126,9 +143,35 @@ export class SandView {
     const width = Math.max(1, this.canvas.clientWidth), height = Math.max(1, this.canvas.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.55));
     this.renderer.setSize(width, height, false);
-    // Fit the tray in camera-space, allowing the same view to work at phone aspect ratios.
+    this.alignCamera();
+  }
+
+  orbit(dx: number, dy: number): void {
+    this.yaw -= dx * 0.009;
+    this.pitch += dy * 0.008;
+    this.alignCamera();
+  }
+
+  zoomBy(factor: number): void {
+    this.camera.zoom = Math.min(3.25, Math.max(0.64, this.camera.zoom * factor));
+    this.camera.updateProjectionMatrix();
+  }
+
+  resetCamera(): void {
+    this.yaw = this.pitch = 0;
+    this.camera.zoom = 1;
+    this.alignCamera();
+  }
+
+  private alignCamera(): void {
+    const width = Math.max(1, this.canvas.clientWidth), height = Math.max(1, this.canvas.clientHeight);
     const mobile = width < 580;
-    this.camera.position.set(mobile ? 1.8 : 3.2, mobile ? 17 : 14, mobile ? 11 : 16);
+    const base = mobile ? 0.99 : 0.71;
+    this.pitch = Math.max(0.28 - base, Math.min(1.51 - base, this.pitch));
+    const elevation = base + this.pitch;
+    const bearing = (mobile ? 0.16 : 0.20) + this.yaw;
+    const radius = 22 * Math.cos(elevation);
+    this.camera.position.set(radius * Math.sin(bearing), 0.36 + 22 * Math.sin(elevation), radius * Math.cos(bearing) + 0.10);
     this.camera.lookAt(0, 0.36, 0.10);
     this.camera.updateMatrixWorld();
     let boxX = 0, boxY = 0;
@@ -174,7 +217,7 @@ export class SandView {
     return nearest;
   }
 
-  pick(clientX: number, clientY: number, bed: SandBed): Point | undefined {
+  pick(clientX: number, clientY: number, bed: SandBed, water = false): Point | undefined {
     if (!this.rayAt(clientX, clientY)) return;
     const { origin, direction } = this.ray.ray;
     const getPoint = (y: number): Point => {
@@ -182,7 +225,8 @@ export class SandView {
       return { x: origin.x + direction.x * t, z: origin.z + direction.z * t };
     };
     const inside = (p: Point) => Math.abs(p.x) <= HALF_WIDTH && Math.abs(p.z) <= HALF_DEPTH;
-    const height = (p: Point) => bed.sample(p) + BASE_Y;
+    const height = (p: Point) => water && bed.sample(p, this.tide.depth) > 0.002
+      ? bed.sample(p, this.tide.level) + 0.009 : bed.sample(p) + BASE_Y;
     for (let step = 0; step <= 45; step++) {
       const y = Math.max(0, 4.0 - step * 0.09);
       const p = getPoint(y);
@@ -194,7 +238,8 @@ export class SandView {
         if (inside(q) && mid <= height(q)) low = mid;
         else high = mid;
       }
-      return getPoint(low);
+      const hit = getPoint(low);
+      return water && bed.sample(hit, this.tide.depth) <= 0.002 ? undefined : hit;
     }
   }
 
@@ -230,7 +275,7 @@ export class SandView {
     this.grains.length = 0;
   }
 
-  draw(bed: SandBed, dt: number, dirty: boolean, aim: Aim | undefined, turn: Turn | undefined, mold: Mold, parked: Parked): boolean {
+  draw(bed: SandBed, dt: number, dirty: boolean, aim: Aim | undefined, turn: Turn | undefined, mold: Mold, parked: Parked, waterChanged: boolean): boolean {
     this.elapsed += dt;
     if (dirty || this.previous !== bed.heights) {
       const position = this.surface.getAttribute("position");
@@ -238,6 +283,15 @@ export class SandView {
       position.needsUpdate = true;
       this.surface.computeVertexNormals();
       this.previous = bed.heights;
+    }
+    if (waterChanged || dirty) {
+      this.edges.update(bed, this.tide);
+      this.saturation.copyArray(bed.wetness);
+      this.saturation.needsUpdate = true;
+      for (const name of ["sea_level", "sea_depth", "sea_foam"]) {
+        this.sea.geometry.getAttribute(name).needsUpdate = true;
+      }
+      this.sea.material.uniforms.clock.value = this.tide.time;
     }
     this.moveTools(bed, aim, turn, mold, parked);
     for (let i = this.grains.length - 1; i >= 0; i--) {
@@ -280,7 +334,7 @@ export class SandView {
     }
     if (!aim) return;
     const { point, tool, ready, radius, target = point } = aim;
-    this.cursor.position.set(target.x, bed.sample(target) + BASE_Y + 0.028, target.z);
+    this.cursor.position.set(target.x, bed.sample(target) + bed.sample(target, this.tide.depth) + BASE_Y + 0.028, target.z);
     this.cursor.scale.setScalar(radius);
     this.cursorMaterial.color.set(ready ? "#fff0bc" : "#b64c39");
     this.cursor.visible = true;
@@ -298,6 +352,7 @@ export class SandView {
     if (tool === "mold") {
       const { group, fill } = this.buckets[mold];
       this.fillBucket(fill, mold, bed.charge / MOLDS[mold].capacity);
+      if (fill.material instanceof MeshStandardMaterial) fill.material.color.set("#d8ad74").multiplyScalar(1 - bed.bucketWetness * 0.49);
       group.rotation.set(0, 0.12, grounded ? 0 : Math.sin(this.elapsed * 2) * 0.022);
       item = group;
       item.position.set(point.x, floor + (grounded ? 0.012 : 0.31), point.z);
@@ -312,6 +367,9 @@ export class SandView {
       }
       if (tool === "shovel") {
         const amount = Math.sqrt(bed.shovelLoad / SHOVEL_CAPACITY);
+        if (this.shovelLoad.material instanceof MeshStandardMaterial) {
+          this.shovelLoad.material.color.set("#d8ad74").multiplyScalar(1 - bed.shovelWetness * 0.49);
+        }
         this.shovelLoad.visible = amount > 0;
         this.shovelLoad.scale.set(0.20 * amount, 0.11 * amount, 0.19 * amount);
       }

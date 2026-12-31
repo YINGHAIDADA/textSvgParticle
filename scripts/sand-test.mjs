@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HALF_DEPTH, HALF_WIDTH, MOLDS, SandBed } from "../experiments/sand-table/sand.ts";
+import { CELL, COLUMNS, HALF_DEPTH, HALF_WIDTH, MOLDS, SandBed } from "../experiments/sand-table/sand.ts";
+import { Tide } from "../experiments/sand-table/tide.ts";
 
 const center = { x: 0, z: 0 };
 const sum = bed => bed.heights.reduce((total, h) => total + h, bed.charge + bed.shovelLoad);
@@ -99,4 +100,77 @@ test("scooping leaves sand on the shovel until it is dumped or transferred into 
   assert.equal(bed.fillBucket("tower"), remainder);
   assert.equal(bed.shovelLoad, 0);
   within(sum(bed), initial);
+});
+
+test("shoreline moves, a local wave wets inland sand, and the exposed tide mark dries", () => {
+  const bed = new SandBed();
+  bed.reset();
+  const tide = new Tide();
+  const inland = { x: 0, z: 0.8 };
+  const offshore = { x: 0, z: -3.4 };
+  const step = n => { for (let i = 0; i < n; i++) tide.step(bed, 1 / 30); };
+  const initial = sum(bed);
+  step(1);
+  const first = bed.sample(offshore, tide.level);
+  step(14);
+  assert.ok(Math.abs(first - bed.sample(offshore, tide.level)) > 0.005);
+  assert.equal(bed.sample(inland, bed.wetness), 0);
+  tide.raise(0, -3.5);
+  step(60);
+  assert.ok(bed.sample(inland, tide.depth) > 0.015);
+  assert.ok(bed.sample(inland, bed.wetness) > 0.6);
+  assert.equal(bed.sample({ ...inland, x: 5 }, bed.wetness), 0);
+  step(90);
+  const stain = bed.sample(inland, bed.wetness);
+  assert.equal(tide.active, false);
+  assert.equal(bed.sample(inland, tide.depth), 0);
+  assert.ok(stain > 0.7);
+  step(15);
+  assert.ok(bed.sample(inland, bed.wetness) < stain);
+  within(sum(bed), initial);
+});
+
+test("a channel through the sand ridge lets seawater into a previously isolated hollow", () => {
+  const bed = new SandBed();
+  const tide = new Tide();
+  bed.heights.fill(0.8);
+  const mid = (COLUMNS - 1) / 2;
+  const pit = Math.round(HALF_DEPTH / CELL) * COLUMNS + mid;
+  bed.heights.fill(0.1, 0, COLUMNS * 3);
+  bed.heights[pit] = 0.1;
+  tide.step(bed, 0.5, true);
+  assert.equal(bed.wetness[pit], 0);
+  for (let i = mid; i <= pit; i += COLUMNS) bed.heights[i] = 0.1;
+  tide.step(bed, 0.5, true);
+  assert.ok(tide.depth[pit] > 0.1 && bed.wetness[pit] > 0.9);
+});
+
+test("wet sand clumps and its moisture follows the shovel into the bucket and the cast", () => {
+  const bed = new SandBed();
+  bed.reset();
+  bed.moisture = 0.12;
+  const initial = sum(bed);
+  const source = { x: 0, z: -3.5 };
+  new Tide().step(bed, 1, true);
+  bed.scoop(source, 0.6);
+  assert.ok(bed.shovelWetness > 0.9);
+  bed.fillBucket("fort");
+  assert.ok(bed.bucketWetness > 0.9);
+  assert.equal(bed.shovelWetness, 0);
+  assert.ok(bed.cast(center, "fort"));
+  assert.equal(bed.bucketWetness, 0);
+  assert.ok(bed.sample(center, bed.wetness) > 0);
+  within(sum(bed), initial);
+  const pile = wet => {
+    const loose = new SandBed();
+    loose.reset();
+    loose.moisture = 0.12;
+    loose.wetness.fill(wet);
+    loose.scoop({ x: -2, z: 2 }, 0.66);
+    loose.unloadShovel({ x: 2, z: 2 });
+    relax(loose, 130);
+    within(sum(loose), initial);
+    return loose.sample({ x: 2, z: 2 });
+  };
+  assert.ok(pile(1) > pile(0) + 0.15);
 });

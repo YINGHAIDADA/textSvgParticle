@@ -38,11 +38,56 @@ button { cursor: pointer; }
 .ticket strong { font-weight: 800; letter-spacing: .085em; }
 .workbench { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 24.5vw, 296px); gap: clamp(14px, 2.4vw, 28px); align-items: start; }
 .display { min-width: 0; margin: 0; }
+.sea-tools, .wave-controls, .view-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sea-tools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+.sea-tools button {
+  min-height: 38px;
+  min-width: 38px;
+  padding: 5px 10px;
+  border: 1px solid #9cafa0;
+  border-radius: 4px;
+  color: #164b48;
+  background: #fff9ec;
+  font-size: 13px;
+  font-weight: 650;
+}
+.sea-tools .surge, .sea-tools button[aria-pressed="true"] {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: var(--deep);
+  color: #fff4d8;
+  border-color: var(--deep);
+  box-shadow: inset 0 -2px #0b3735;
+}
+.sea-tools button:hover:not(:disabled) { background: #dce8d9; color: var(--deep); }
+.sea-tools .surge:hover:not(:disabled), .sea-tools button[aria-pressed="true"]:hover {
+  color: white;
+  background: #24625c;
+}
+.sea-tools button:active:not(:disabled) { transform: translateY(1px); }
+.sea-tools:disabled { opacity: .6; }
+.swell { display: flex; gap: 6px; align-items: center; min-height: 38px; margin-left: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.swell input { accent-color: var(--deep); width: 15px; height: 15px; margin: 0; }
+.view-help { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.touch-tip { display: none; }
+#shore-note { color: #205754; font-weight: 620; }
 .stage {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  aspect-ratio: 1.63;
+  aspect-ratio: 1.57;
   border: 1px solid #18514e;
   border-radius: 7px 7px 2px 2px;
   background: #20635e;
@@ -52,6 +97,8 @@ button { cursor: pointer; }
 .stage[data-render="live"] canvas { touch-action: none; user-select: none; cursor: crosshair; }
 .stage[data-render="live"][data-cursor="free"] canvas { cursor: default; }
 .stage[data-render="live"][data-cursor="target"] canvas { cursor: pointer; }
+.stage[data-render="live"][data-cursor] canvas[data-rotate] { cursor: grab; }
+.stage[data-render="live"][data-cursor] canvas[data-orbiting] { cursor: grabbing; }
 .stage[data-render="live"] canvas:focus-visible { outline: 2px solid #ffe4a3; outline-offset: -6px; }
 .stage:not([data-render="live"]) canvas, .stage:not([data-render="live"]) .stage-hint { display: none; }
 .stage-index { position: absolute; inset: 15px auto auto 15px; color: #d7ecdf; font: 650 10px/1.2 var(--mono); letter-spacing: .105em; pointer-events: none; }
@@ -75,7 +122,6 @@ noscript .fallback { inset: 50% 12px auto; }
 .caption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .caption i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: #aa513d; vertical-align: 1px; }
 .caption b { margin-inline: 3px; font-weight: 400; color: #937950; }
-.key-tip { color: #4b6260; }
 
 .station {
   display: grid;
@@ -179,7 +225,14 @@ noscript .fallback { inset: 50% 12px auto; }
 }
 @media (max-width: 530px) {
   .shell { padding-inline: 13px; }
-  .ticket, .key-tip { display: none; }
+  .ticket { display: none; }
+  .sea-tools { gap: 7px; }
+  .wave-controls, .view-controls { width: 100%; }
+  .wave-controls { justify-content: space-between; }
+  .view-controls button { flex: 1 1 auto; }
+  .sea-tools button { min-height: 40px; }
+  .desktop-tip { display: none; }
+  .touch-tip { display: inline; }
   .station { gap: 9px; padding: 10px; }
   .station-head { display: none; }
   .station .tools { min-width: 0; grid-column: 1 / -1; }
@@ -194,6 +247,8 @@ noscript .fallback { inset: 50% 12px auto; }
 }
 @media (pointer: coarse) {
   .drop-button span { display: none; }
+  .desktop-tip { display: none; }
+  .touch-tip { display: inline; }
 }
 @media (forced-colors: active) {
   .tool-grid input:checked + span, .mold-options input:checked + span { border: 2px solid Highlight; }
